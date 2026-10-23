@@ -24,7 +24,8 @@ import logging
 
 from .gwo_global_best import GlobalBestGWO
 from .metric_functions import (treat_values, calculate_all_metrics, read_floods, KGE,
-                               flood_peak_ratios, kge_flood_mean, kge_flood_max)
+                               flood_peak_ratios, kge_flood_mean, kge_flood_max,
+                               kge_storm_anchored)
 from .plot_output import plot_calib_output, plot_cost_func
 from .utils import pushd, complete_msg, LiveLogPanel
 
@@ -161,8 +162,9 @@ def _calc_metrics(
     storm_hydrographs : The simulation under each changed forcing. With them the storm scores
         read the unchanged run and these together: the floods' log errors averaged over the runs
         (FLOOD_STORM_LOG_ERR, KGE_FLOOD_STORM_MEAN) or taken at each flood's worst run
-        (FLOOD_STORM_WORST_LOG_ERR, KGE_FLOOD_STORM_WORST), and the lowest KGE among the runs
-        (KGE_STORM_WORST); without them, as in a validation run, the storm scores are NaN
+        (FLOOD_STORM_WORST_LOG_ERR, KGE_FLOOD_STORM_WORST), the lowest KGE among the runs
+        (KGE_STORM_WORST), and that held to the unchanged run's KGE (KGE_STORM_ANCHORED); without
+        them, as in a validation run, the storm scores are NaN
 
     Returns
     ----------
@@ -185,10 +187,12 @@ def _calc_metrics(
     nan = float('nan')
     storms = bool(objective_params and objective_params.get('storm_forcings'))
     if storms:
-        metrics['KGE_STORM_WORST'] = nan
+        metrics['KGE_STORM_WORST'] = metrics['KGE_STORM_ANCHORED'] = nan
         if storm_hydrographs:
             metrics['KGE_STORM_WORST'] = min([metrics['KGE']]
                                              + [KGE(*paired(run)) for run in storm_hydrographs])
+            metrics['KGE_STORM_ANCHORED'] = kge_storm_anchored(metrics['KGE'],
+                                                               metrics['KGE_STORM_WORST'])
     if objective_params and objective_params.get('floods'):
         floods = read_floods(str(objective_params['floods']))
         if eval_range:

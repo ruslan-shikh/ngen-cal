@@ -90,7 +90,8 @@ def test_a_flood_objective_without_storm_forcings_is_unchanged(tmp_path):
     p = params(tmp_path, (500, 21.0))
     del p["storm_forcings"]
     m = _calc_metrics(hydrograph(500, 21.0), obs, objective_params=p)
-    assert not {"KGE_FLOOD_STORM_MEAN", "KGE_FLOOD_STORM_WORST", "KGE_STORM_WORST"} & set(m)
+    assert not {"KGE_FLOOD_STORM_MEAN", "KGE_FLOOD_STORM_WORST", "KGE_STORM_WORST",
+                "KGE_STORM_ANCHORED"} & set(m)
 
 
 def both(*parts: pd.Series) -> pd.Series:
@@ -125,11 +126,24 @@ def test_the_worst_storm_kge_is_the_lowest_kge_among_the_runs():
     assert m["KGE"] == pytest.approx(1.0)                           # the unchanged run's, as before
 
 
+def test_the_anchored_storm_kge_holds_the_lowest_kge_to_the_unchanged_runs():
+    obs = hydrograph(500, 21.0, "obs_flow")
+    # the unchanged run halves the peak, so its KGE is the record's and not 1, and the dry run's
+    # quarter peak is the lowest; a term that drops either run, or weighs it otherwise, misses
+    unchanged, dry, wet = hydrograph(500, 10.5), hydrograph(500, 5.25), hydrograph(500, 21.0)
+    alone = [_calc_metrics(run, obs)["KGE"] for run in (unchanged, dry, wet)]
+    assert alone[1] < alone[0] < alone[2]
+    m = _calc_metrics(unchanged, obs, objective_params={"storm_forcings": ["dry.nc", "wet.nc"]},
+                      storm_hydrographs=[dry.to_frame(), wet.to_frame()])
+    assert m["KGE_STORM_ANCHORED"] == pytest.approx(1 - (0.5 * (1 - alone[0])
+                                                         + 0.5 * (1 - alone[1])))
+
+
 def test_a_run_without_its_changed_runs_carries_no_worst_storm_scores(tmp_path):
     obs = hydrograph(500, 21.0, "obs_flow")
     m = _calc_metrics(hydrograph(500, 21.0), obs, objective_params=params(tmp_path, (500, 21.0)))
     assert np.isnan(m["FLOOD_STORM_WORST_LOG_ERR"]) and np.isnan(m["KGE_FLOOD_STORM_WORST"])
-    assert np.isnan(m["KGE_STORM_WORST"])
+    assert np.isnan(m["KGE_STORM_WORST"]) and np.isnan(m["KGE_STORM_ANCHORED"])
 
 
 def test_the_log_flood_term_reads_the_unchanged_runs_peaks_by_their_log_ratio(tmp_path):
@@ -143,7 +157,7 @@ def test_the_log_flood_term_reads_the_unchanged_runs_peaks_by_their_log_ratio(tm
 
 
 @pytest.mark.parametrize("name", ["kge_flood_storm_mean", "kge_flood_storm_worst",
-                                  "kge_storm_worst", "kge_flood_log_mean"])
+                                  "kge_storm_worst", "kge_flood_log_mean", "kge_storm_anchored"])
 def test_the_storm_objectives_are_ones_the_engine_accepts(name):
     assert Objective(name).value.upper() == name.upper()
 

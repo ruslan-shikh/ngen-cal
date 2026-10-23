@@ -31,6 +31,7 @@ __all__ = ['treat_values',
            'flood_peak_errors',
            'kge_flood_mean',
            'kge_flood_max',
+           'kge_storm_anchored',
           ]
 
 
@@ -564,3 +565,9 @@ def kge_flood_mean(kge: float, errors: np.ndarray, weight: float) -> float:
 def kge_flood_max(kge: float, errors: np.ndarray, weight: float) -> float:
     """1 − [(1 − w)(1 − KGE) + w·largest peak error], a min–max over the listed floods."""
     return 1.0 - ((1.0 - weight) * (1.0 - kge) + weight * float(np.max(errors)))
+
+
+def kge_storm_anchored(kge: float, worst: float) -> float:
+    """1 − [½(1 − KGE) + ½(1 − lowest KGE among the runs)]: the worst-storm KGE held to the
+    unchanged run, which it otherwise trades away for the wetter run's KGE."""
+    return 1.0 - (0.5 * (1.0 - kge) + 0.5 * (1.0 - worst))
