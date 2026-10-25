@@ -25,7 +25,7 @@ import logging
 from .gwo_global_best import GlobalBestGWO
 from .metric_functions import (treat_values, calculate_all_metrics, read_floods, KGE,
                                flood_peak_ratios, kge_flood_mean, kge_flood_max,
-                               kge_storm_anchored)
+                               kge_storm_anchored, kge_flood_storm_anchored)
 from .plot_output import plot_calib_output, plot_cost_func
 from .utils import pushd, complete_msg, LiveLogPanel
 
@@ -163,8 +163,9 @@ def _calc_metrics(
         read the unchanged run and these together: the floods' log errors averaged over the runs
         (FLOOD_STORM_LOG_ERR, KGE_FLOOD_STORM_MEAN) or taken at each flood's worst run
         (FLOOD_STORM_WORST_LOG_ERR, KGE_FLOOD_STORM_WORST), the lowest KGE among the runs
-        (KGE_STORM_WORST), and that held to the unchanged run's KGE (KGE_STORM_ANCHORED); without
-        them, as in a validation run, the storm scores are NaN
+        (KGE_STORM_WORST), and that held to the unchanged run's KGE (KGE_STORM_ANCHORED), and
+        the worst-run flood term held to the unchanged run's peak errors
+        (KGE_FLOOD_STORM_ANCHORED); without them, as in a validation run, the storm scores are NaN
 
     Returns
     ----------
@@ -203,7 +204,8 @@ def _calc_metrics(
                         'FLOOD_MEAN_LOG_ERR': nan, 'KGE_FLOOD_LOG_MEAN': nan})
         if storms:
             metrics.update({'FLOOD_STORM_LOG_ERR': nan, 'KGE_FLOOD_STORM_MEAN': nan,
-                            'FLOOD_STORM_WORST_LOG_ERR': nan, 'KGE_FLOOD_STORM_WORST': nan})
+                            'FLOOD_STORM_WORST_LOG_ERR': nan, 'KGE_FLOOD_STORM_WORST': nan,
+                            'KGE_FLOOD_STORM_ANCHORED': nan})
         if len(floods):
             # the raw simulation: the observation-filtered series drops the hours a gauge
             # missed, and a window's simulated peak may sit in one of them; the engine's
@@ -227,7 +229,9 @@ def _calc_metrics(
                                 'KGE_FLOOD_STORM_MEAN': kge_flood_mean(metrics['KGE'], runs, weight),
                                 'FLOOD_STORM_WORST_LOG_ERR': float(worst.mean()),
                                 'KGE_FLOOD_STORM_WORST': kge_flood_mean(
-                                    metrics['KGE'], worst, weight)})
+                                    metrics['KGE'], worst, weight),
+                                'KGE_FLOOD_STORM_ANCHORED': kge_flood_storm_anchored(
+                                    metrics['KGE'], errors, worst, weight)})
     return metrics
 
 def _evaluate(i: int, calibration_object: 'Evaluatable', agent: 'Agent', info: bool=False) -> float:

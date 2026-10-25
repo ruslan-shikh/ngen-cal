@@ -37,6 +37,7 @@ class Objective(str, Enum):
                     "kge_storm_worst": metric_functions.KGE,
                     "kge_flood_log_mean": metric_functions.kge_flood_mean,
                     "kge_storm_anchored": metric_functions.kge_storm_anchored,
+                    "kge_flood_storm_anchored": metric_functions.kge_flood_storm_anchored,
                 }
 
     kge = "kge"
@@ -51,6 +52,7 @@ class Objective(str, Enum):
     kge_storm_worst = "kge_storm_worst"
     kge_flood_log_mean = "kge_flood_log_mean"
     kge_storm_anchored = "kge_storm_anchored"
+    kge_flood_storm_anchored = "kge_flood_storm_anchored"
 
     def __call__(self, *args, **kwargs):
         return self.__func_map__[self.value](*args, **kwargs)

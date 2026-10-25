@@ -91,7 +91,7 @@ def test_a_flood_objective_without_storm_forcings_is_unchanged(tmp_path):
     del p["storm_forcings"]
     m = _calc_metrics(hydrograph(500, 21.0), obs, objective_params=p)
     assert not {"KGE_FLOOD_STORM_MEAN", "KGE_FLOOD_STORM_WORST", "KGE_STORM_WORST",
-                "KGE_STORM_ANCHORED"} & set(m)
+                "KGE_STORM_ANCHORED", "KGE_FLOOD_STORM_ANCHORED"} & set(m)
 
 
 def both(*parts: pd.Series) -> pd.Series:
@@ -112,6 +112,20 @@ def test_the_worst_storm_term_takes_each_floods_largest_log_error_among_the_runs
     assert m["FLOOD_STORM_WORST_LOG_ERR"] == pytest.approx(worst)
     assert m["KGE_FLOOD_STORM_WORST"] == pytest.approx(1 - (0.5 * (1 - m["KGE"]) + 0.5 * worst))
     assert m["FLOOD_STORM_LOG_ERR"] == pytest.approx((np.log(2) + np.log(4)) / 6)
+
+
+def test_the_anchored_flood_term_halves_the_unchanged_peak_error_with_the_worst_log_error(
+        tmp_path):
+    obs = hydrograph(500, 21.0, "obs_flow")
+    p = params(tmp_path, (500, 21.0))
+    # peaks of 0.8, 0.5 and 1.3 times the observed: the unchanged run's relative error is 0.2 and
+    # the worst log error the dry run's ln 2
+    m = _calc_metrics(hydrograph(500, 16.8), obs, objective_params=p,
+                      storm_hydrographs=[hydrograph(500, 10.5), hydrograph(500, 27.3)])
+    flood = 0.5 * 0.2 + 0.5 * np.log(2)
+    assert m["KGE_FLOOD_STORM_ANCHORED"] == pytest.approx(1 - (0.5 * (1 - m["KGE"]) + 0.5 * flood))
+    assert m["KGE_FLOOD_STORM_ANCHORED"] == pytest.approx(
+        (m["KGE_FLOOD_MEAN"] + m["KGE_FLOOD_STORM_WORST"]) / 2)
 
 
 def test_the_worst_storm_kge_is_the_lowest_kge_among_the_runs():
@@ -157,7 +171,8 @@ def test_the_log_flood_term_reads_the_unchanged_runs_peaks_by_their_log_ratio(tm
 
 
 @pytest.mark.parametrize("name", ["kge_flood_storm_mean", "kge_flood_storm_worst",
-                                  "kge_storm_worst", "kge_flood_log_mean", "kge_storm_anchored"])
+                                  "kge_storm_worst", "kge_flood_log_mean", "kge_storm_anchored",
+                                  "kge_flood_storm_anchored"])
 def test_the_storm_objectives_are_ones_the_engine_accepts(name):
     assert Objective(name).value.upper() == name.upper()
 
